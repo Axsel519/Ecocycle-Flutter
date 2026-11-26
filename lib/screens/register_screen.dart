@@ -87,7 +87,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _emailController.text.trim(),
       password: _passwordController.text,
       avatarUrl: _base64Image,
-      String: _selectedRole.name,
+      role: _selectedRole.name,
     );
 
     if (!mounted) return;
@@ -392,44 +392,59 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFCBD5E1),
-                              ),
+                          DropdownButtonFormField<UserRole>(
+                            value: _selectedRole,
+                            isExpanded: true,
+                            icon: const Icon(
+                              Icons.arrow_drop_down,
+                              color: Color(0xFF0D5C46),
                             ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<UserRole>(
-                                value: _selectedRole,
-                                isExpanded: true,
-                                icon: const Icon(
-                                  Icons.arrow_drop_down,
+                            decoration: InputDecoration(
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              prefixIcon: const Icon(
+                                Icons.manage_accounts_outlined,
+                                color: Color(0xFF0D5C46),
+                                size: 20,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
                                   color: Color(0xFF0D5C46),
                                 ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: UserRole.user,
-                                    child: Text('User'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: UserRole.driver,
-                                    child: Text('Delivery'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: UserRole.business,
-                                    child: Text('Business'),
-                                  ),
-                                ],
-                                onChanged: (role) {
-                                  if (role != null) {
-                                    setState(() => _selectedRole = role);
-                                  }
-                                },
                               ),
                             ),
+                            borderRadius: BorderRadius.circular(12),
+                            dropdownColor: Colors.white,
+                            items: const [
+                              DropdownMenuItem(
+                                value: UserRole.user,
+                                child: Text('User'),
+                              ),
+                              DropdownMenuItem(
+                                value: UserRole.driver,
+                                child: Text('Delivery'),
+                              ),
+                              DropdownMenuItem(
+                                value: UserRole.business,
+                                child: Text('Business'),
+                              ),
+                            ],
+                            onChanged: (role) {
+                              if (role != null) {
+                                setState(() => _selectedRole = role);
+                              }
+                            },
                           ),
 
                           const SizedBox(height: 22),

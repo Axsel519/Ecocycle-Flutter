@@ -14,41 +14,7 @@ class DeliveryDashboardScreen extends StatefulWidget {
 class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
   final MapController _mapController = MapController();
 
-  final List<DeliveryOrder> _orders = [
-    DeliveryOrder(
-      id: "ORD-8801",
-      customerName: "Ahmed Youssef",
-      phone: "+201001234567",
-      address: "Street 9, Building 14, Maadi, Cairo",
-      items: "Plastic Bottles (12kg), Aluminum Cans (4kg)",
-      payout: "EGP 240",
-      status: "Pending",
-      lat: 29.9602,
-      lng: 31.2569,
-    ),
-    DeliveryOrder(
-      id: "ORD-8802",
-      customerName: "Sara Hassan",
-      phone: "+201119876543",
-      address: "El-Tahrir St, Block 4, Dokki, Giza",
-      items: "Paper & Cardboard (25kg)",
-      payout: "EGP 150",
-      status: "Pending",
-      lat: 30.0371,
-      lng: 31.2118,
-    ),
-    DeliveryOrder(
-      id: "ORD-8803",
-      customerName: "Mohamed Ali",
-      phone: "+201223334444",
-      address: "Al-Ahram St, Near Giza Square",
-      items: "Glass Bottles (18kg), E-Waste (2 units)",
-      payout: "EGP 310",
-      status: "In Progress",
-      lat: 30.0131,
-      lng: 31.2089,
-    ),
-  ];
+  final List<DeliveryOrder> _orders = [];
 
   DeliveryOrder? _selectedOrder;
   String _filterStatus = "All";
@@ -56,9 +22,6 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    if (_orders.isNotEmpty) {
-      _selectedOrder = _orders.first;
-    }
   }
 
   void _handleStatusUpdate(String orderId, String newStatus) {
@@ -103,11 +66,6 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
       return order.status == _filterStatus;
     }).toList();
 
-    final completedCount = _orders.where((o) => o.status == "Completed").length;
-    final inProgressCount = _orders
-        .where((o) => o.status == "In Progress")
-        .length;
-
     final isDesktop = MediaQuery.of(context).size.width > 900;
 
     return Scaffold(
@@ -127,7 +85,7 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Banner Section
-            _buildBannerSection(inProgressCount, completedCount),
+            _buildBannerSection(),
             const SizedBox(height: 20),
 
             // Grid Layout (Responsive Side-by-Side or Stacked)
@@ -156,7 +114,7 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
     );
   }
 
-  Widget _buildBannerSection(int inProgress, int completed) {
+  Widget _buildBannerSection() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -222,45 +180,9 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
                   ],
                 ),
               ),
-              if (isSmall) const SizedBox(height: 16),
-              Row(
-                children: [
-                  _buildStatBox("Active Orders", "$inProgress", Colors.orange),
-                  const SizedBox(width: 12),
-                  _buildStatBox("Completed Today", "$completed", Colors.green),
-                ],
-              ),
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildStatBox(String title, String count, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            title,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            count,
-            style: TextStyle(
-              color: color,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -277,7 +199,7 @@ class _DeliveryDashboardScreenState extends State<DeliveryDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Assigned Tasks (${filteredOrders.length})",
+            "Assigned Tasks",
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),

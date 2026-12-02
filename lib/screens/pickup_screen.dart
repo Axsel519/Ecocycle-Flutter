@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+
 import '../core/app_colors.dart';
 import '../widgets/custom_header.dart';
 
@@ -21,24 +25,20 @@ class PickupScreen extends StatefulWidget {
 
 class _PickupScreenState extends State<PickupScreen> {
   final MapController _mapController = MapController();
+  final TextEditingController _organizationController = TextEditingController();
+  final TextEditingController _locationController = TextEditingController();
   LatLng _selectedLocation = const LatLng(30.0444, 31.2357);
+  String _selectedLocationName = 'Cairo, Egypt';
   String _pickupType = 'home';
   bool _isLocating = false;
-
+  bool _isSatellite = false;
+  bool _isSearchingLocation = false;
   final Map<String, int> _quantities = {
     'Paper': 0,
     'Cans': 0,
     'Glass': 0,
     'Plastic': 0,
     'Electronics': 0,
-  };
-
-  final Map<String, int> _unitPrices = {
-    'Paper': 10,
-    'Cans': 25,
-    'Glass': 20,
-    'Plastic': 15,
-    'Electronics': 50,
   };
 
   final Map<String, IconData> _categoryIcons = {
@@ -49,10 +49,68 @@ class _PickupScreenState extends State<PickupScreen> {
     'Electronics': Icons.devices_other_outlined,
   };
 
-  int get _totalPrice {
-    return _quantities.entries.fold(0, (sum, item) {
-      return sum + (item.value * (_unitPrices[item.key] ?? 0));
-    });
+  bool get _hasSelectedMaterials =>
+      _quantities.values.any((quantity) => quantity > 0);
+
+  @override
+  void dispose() {
+    _organizationController.dispose();
+    _locationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _searchLocation(String query) async {
+    final trimmedQuery = query.trim();
+    if (trimmedQuery.isEmpty) return;
+
+    setState(() => _isSearchingLocation = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': trimmedQuery,
+        'format': 'jsonv2',
+        'limit': '1',
+      });
+      final response = await http.get(
+        uri,
+        headers: {'User-Agent': 'EcoCycle-Flutter/1.0'},
+      );
+      if (response.statusCode != 200) {
+        throw Exception('Location search failed (${response.statusCode}).');
+      }
+
+      final results = jsonDecode(response.body) as List<dynamic>;
+      if (results.isEmpty) {
+        throw Exception('No matching location was found.');
+      }
+
+      final result = results.first as Map<String, dynamic>;
+      final location = LatLng(
+        double.parse(result['lat'] as String),
+        double.parse(result['lon'] as String),
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedLocation = location;
+        _selectedLocationName = result['display_name'] as String;
+        _isSearchingLocation = false;
+      });
+      _locationController.text = _selectedLocationName;
+      _mapController.move(location, 14);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSearchingLocation = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not find that location: $error')),
+      );
+    }
+  }
+
+  void _submitRequest() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Pickup submission is not connected to the backend yet.'),
+      ),
+    );
   }
 
   void _updateQuantity(String key, int delta) {
@@ -71,7 +129,9 @@ class _PickupScreenState extends State<PickupScreen> {
       if (!serviceEnabled) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enable GPS / Location services.')),
+            const SnackBar(
+              content: Text('Please enable GPS / Location services.'),
+            ),
           );
         }
         setState(() => _isLocating = false);
@@ -95,7 +155,9 @@ class _PickupScreenState extends State<PickupScreen> {
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Location permissions are permanently denied.')),
+            const SnackBar(
+              content: Text('Location permissions are permanently denied.'),
+            ),
           );
         }
         setState(() => _isLocating = false);
@@ -110,16 +172,19 @@ class _PickupScreenState extends State<PickupScreen> {
 
       setState(() {
         _selectedLocation = newPos;
+        _selectedLocationName =
+            '${newPos.latitude.toStringAsFixed(5)}, ${newPos.longitude.toStringAsFixed(5)}';
         _isLocating = false;
       });
+      _locationController.text = _selectedLocationName;
 
       _mapController.move(newPos, 15.0);
     } catch (e) {
       setState(() => _isLocating = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error getting location: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error getting location: $e')));
       }
     }
   }
@@ -164,9 +229,113 @@ class _PickupScreenState extends State<PickupScreen> {
                         const SizedBox(height: 4),
                         const Text(
                           'Select your location and the recyclables you wish to collect.',
-                          style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                         const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Your pickup estimate',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Weight, points, and payout will be calculated by the backend.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _organizationController,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            hintText: 'Company / organization name',
+                            prefixIcon: const Icon(Icons.business_outlined),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _locationController,
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: _searchLocation,
+                          decoration: InputDecoration(
+                            hintText: 'Search for a pickup location',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _isSearchingLocation
+                                ? const Padding(
+                                    padding: EdgeInsets.all(13),
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                : IconButton(
+                                    tooltip: 'Search location',
+                                    onPressed: () => _searchLocation(
+                                      _locationController.text,
+                                    ),
+                                    icon: const Icon(Icons.arrow_forward),
+                                  ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
                         Container(
                           height: isSmallScreen ? 180 : 220,
                           decoration: BoxDecoration(
@@ -174,7 +343,7 @@ class _PickupScreenState extends State<PickupScreen> {
                             border: Border.all(color: AppColors.border),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
+                                color: Colors.black.withValues(alpha: 0.04),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -190,13 +359,20 @@ class _PickupScreenState extends State<PickupScreen> {
                                     initialCenter: _selectedLocation,
                                     initialZoom: 13.0,
                                     onTap: (tapPosition, point) {
-                                      setState(() => _selectedLocation = point);
+                                      setState(() {
+                                        _selectedLocation = point;
+                                        _selectedLocationName =
+                                            '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+                                      });
                                     },
                                   ),
                                   children: [
                                     TileLayer(
-                                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      userAgentPackageName: 'com.example.ecocycle_app',
+                                      urlTemplate: _isSatellite
+                                          ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                                          : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                          'com.example.ecocycle_app',
                                     ),
                                     MarkerLayer(
                                       markers: [
@@ -212,13 +388,68 @@ class _PickupScreenState extends State<PickupScreen> {
                                         ),
                                       ],
                                     ),
+                                    RichAttributionWidget(
+                                      attributions: [
+                                        TextSourceAttribution(
+                                          _isSatellite
+                                              ? 'Imagery © Esri and its providers'
+                                              : '© OpenStreetMap contributors',
+                                        ),
+                                      ],
+                                    ),
                                   ],
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  left: 10,
+                                  child: Material(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    elevation: 3,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => setState(
+                                        () => _isSatellite = !_isSatellite,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 9,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _isSatellite
+                                                  ? Icons.map_outlined
+                                                  : Icons
+                                                        .satellite_alt_outlined,
+                                              size: 18,
+                                              color: AppColors.primary,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              _isSatellite
+                                                  ? 'Map'
+                                                  : 'Satellite',
+                                              style: const TextStyle(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                                 Positioned(
                                   bottom: 12,
                                   right: 12,
                                   child: FloatingActionButton.small(
-                                    onPressed: _isLocating ? null : _getCurrentLocation,
+                                    onPressed: _isLocating
+                                        ? null
+                                        : _getCurrentLocation,
                                     backgroundColor: Colors.white,
                                     foregroundColor: AppColors.primary,
                                     elevation: 3,
@@ -231,7 +462,10 @@ class _PickupScreenState extends State<PickupScreen> {
                                               color: AppColors.primary,
                                             ),
                                           )
-                                        : const Icon(Icons.my_location, size: 20),
+                                        : const Icon(
+                                            Icons.my_location,
+                                            size: 20,
+                                          ),
                                   ),
                                 ),
                               ],
@@ -243,29 +477,39 @@ class _PickupScreenState extends State<PickupScreen> {
                           children: [
                             Expanded(
                               child: ChoiceChip(
-                                label: const Center(child: Text('At-Home Pickup')),
+                                label: const Center(
+                                  child: Text('At-Home Pickup'),
+                                ),
                                 selected: _pickupType == 'home',
                                 selectedColor: AppColors.badgeGreen,
                                 labelStyle: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: isSmallScreen ? 11.5 : 13,
-                                  color: _pickupType == 'home' ? AppColors.primary : AppColors.textDark,
+                                  color: _pickupType == 'home'
+                                      ? AppColors.primary
+                                      : AppColors.textDark,
                                 ),
-                                onSelected: (val) => setState(() => _pickupType = 'home'),
+                                onSelected: (val) =>
+                                    setState(() => _pickupType = 'home'),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: ChoiceChip(
-                                label: const Center(child: Text('Community Bin')),
+                                label: const Center(
+                                  child: Text('Community Bin'),
+                                ),
                                 selected: _pickupType == 'dropoff',
                                 selectedColor: AppColors.badgeGreen,
                                 labelStyle: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: isSmallScreen ? 11.5 : 13,
-                                  color: _pickupType == 'dropoff' ? AppColors.primary : AppColors.textDark,
+                                  color: _pickupType == 'dropoff'
+                                      ? AppColors.primary
+                                      : AppColors.textDark,
                                 ),
-                                onSelected: (val) => setState(() => _pickupType = 'dropoff'),
+                                onSelected: (val) =>
+                                    setState(() => _pickupType = 'dropoff'),
                               ),
                             ),
                           ],
@@ -293,7 +537,7 @@ class _PickupScreenState extends State<PickupScreen> {
                               border: Border.all(color: AppColors.border),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.02),
+                                  color: Colors.black.withValues(alpha: 0.02),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -316,7 +560,8 @@ class _PickupScreenState extends State<PickupScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         key,
@@ -327,8 +572,11 @@ class _PickupScreenState extends State<PickupScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '\$${_unitPrices[key]}/unit',
-                                        style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                                        'Server-calculated estimate',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textMuted,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -336,7 +584,11 @@ class _PickupScreenState extends State<PickupScreen> {
                                 Row(
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.remove_circle_outline, color: AppColors.primary, size: 22),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                        color: AppColors.primary,
+                                        size: 22,
+                                      ),
                                       onPressed: () => _updateQuantity(key, -1),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -345,12 +597,19 @@ class _PickupScreenState extends State<PickupScreen> {
                                       width: 32,
                                       child: Text(
                                         '${_quantities[key]}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
                                         textAlign: TextAlign.center,
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.add_circle_outline, color: AppColors.primary, size: 22),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                        color: AppColors.primary,
+                                        size: 22,
+                                      ),
                                       onPressed: () => _updateQuantity(key, 1),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -362,50 +621,49 @@ class _PickupScreenState extends State<PickupScreen> {
                           );
                         }),
                         const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.badgeGreen,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Estimated Total:',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                              ),
-                              Text(
-                                '\$$_totalPrice',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: _totalPrice == 0
-                                ? null
-                                : () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Pickup Request Submitted Successfully!')),
-                                    );
-                                  },
+                            onPressed: _hasSelectedMaterials
+                                ? _submitRequest
+                                : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
-                            child: const Text('SUBMIT REQUEST', style: TextStyle(fontWeight: FontWeight.bold)),
+                            child: const Text(
+                              'SUBMIT REQUEST',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Pickup requests',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Text(
+                            'Requests returned by the backend will appear here.',
+                            style: TextStyle(color: AppColors.textMuted),
+                          ),
+                        )
                       ],
                     ),
                   ),

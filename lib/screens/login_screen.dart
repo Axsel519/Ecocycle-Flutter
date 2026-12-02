@@ -97,12 +97,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     constraints: BoxConstraints(maxWidth: isWideScreen ? 880 : 460),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.95),
+                        color: Colors.white.withValues(alpha: 0.95),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
+                            color: Colors.black.withValues(alpha: 0.12),
                             blurRadius: 30,
                             offset: const Offset(0, 12),
                           ),
@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: Image.asset(
                                         'assets/images/per.png',
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => const Center(
+                                        errorBuilder: (_, _, _) => const Center(
                                           child: Icon(Icons.image, size: 64, color: AppColors.textMuted),
                                         ),
                                       ),
@@ -337,7 +337,7 @@ class _LoginScreenState extends State<LoginScreen> {
           border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),

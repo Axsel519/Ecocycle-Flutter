@@ -72,13 +72,7 @@ class ApiService {
     final userStr = prefs.getString('user');
     if (userStr == null) return null;
 
-    final user = jsonDecode(userStr) as Map<String, dynamic>;
-    if (user['isDemo'] == true) {
-      await prefs.remove('user');
-      await prefs.remove('token');
-      return null;
-    }
-    return user;
+    return jsonDecode(userStr) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> login({

@@ -8,12 +8,14 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback? onScanWaste;
   final VoidCallback? onHeaderProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onEcoPointsDetailsPressed;
 
   const DashboardScreen({
     super.key,
     this.onScanWaste,
     this.onHeaderProfilePressed,
     this.onUserDataChanged,
+    this.onEcoPointsDetailsPressed,
   });
 
   @override
@@ -119,6 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           CustomHeader(
             showBackground: true,
             onProfilePressed: widget.onHeaderProfilePressed,
+            onEcoPointsDetailsPressed: widget.onEcoPointsDetailsPressed,
             onUserDataChanged: () {
               _loadAdmin();
               if (widget.onUserDataChanged != null) widget.onUserDataChanged!();
@@ -441,7 +444,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SizedBox(
                 width: 180,
                 child: DropdownButtonFormField<String>(
-                  value: _requestTypeFilter,
+                  initialValue: _requestTypeFilter,
                   isExpanded: true,
                   decoration: _filterDecoration('Order type'),
                   items: types
@@ -462,7 +465,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               SizedBox(
                 width: 180,
                 child: DropdownButtonFormField<String>(
-                  value: _requestStatusFilter,
+                  initialValue: _requestStatusFilter,
                   isExpanded: true,
                   decoration: _filterDecoration('Order status'),
                   items: statuses
@@ -697,5 +700,4 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
 }

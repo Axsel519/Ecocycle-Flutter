@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 import '../widgets/custom_header.dart';
 
@@ -50,6 +51,7 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onPickupPressed;
   final VoidCallback? onProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onEcoPointsDetailsPressed;
 
   const HomeScreen({
     super.key,
@@ -57,6 +59,7 @@ class HomeScreen extends StatelessWidget {
     required this.onPickupPressed,
     this.onProfilePressed,
     this.onUserDataChanged,
+    this.onEcoPointsDetailsPressed,
   });
 
   @override
@@ -72,6 +75,7 @@ class HomeScreen extends StatelessWidget {
             showBackground: true,
             onProfilePressed: onProfilePressed,
             onUserDataChanged: onUserDataChanged,
+            onEcoPointsDetailsPressed: onEcoPointsDetailsPressed,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -84,7 +88,10 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Container(
                         width: double.infinity,
-                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           image: const DecorationImage(
                             image: AssetImage('assets/images/bghome.png'),
@@ -133,9 +140,7 @@ class HomeScreen extends StatelessWidget {
                                   TextSpan(text: 'GET '),
                                   TextSpan(
                                     text: 'REWARDED',
-                                    style: TextStyle(
-                                      color: Color(0xD40D5C46),
-                                    ),
+                                    style: TextStyle(color: Color(0xD40D5C46)),
                                   ),
                                 ],
                               ),
@@ -157,21 +162,34 @@ class HomeScreen extends StatelessWidget {
                                   return Row(
                                     children: [
                                       Expanded(
-                                        child: _buildPrimaryButton('START RECYCLING NOW', onScanPressed),
+                                        child: _buildPrimaryButton(
+                                          'START RECYCLING NOW',
+                                          onScanPressed,
+                                        ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
-                                        child: _buildSecondaryButton('REQUEST AT-HOME PICKUP', onPickupPressed),
+                                        child: _buildSecondaryButton(
+                                          'SCAN TO REQUEST PICKUP',
+                                          onPickupPressed,
+                                        ),
                                       ),
                                     ],
                                   );
                                 }
                                 return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    _buildPrimaryButton('START RECYCLING NOW', onScanPressed),
+                                    _buildPrimaryButton(
+                                      'START RECYCLING NOW',
+                                      onScanPressed,
+                                    ),
                                     const SizedBox(height: 10),
-                                    _buildSecondaryButton('REQUEST AT-HOME PICKUP', onPickupPressed),
+                                    _buildSecondaryButton(
+                                      'SCAN TO REQUEST PICKUP',
+                                      onPickupPressed,
+                                    ),
                                   ],
                                 );
                               },
@@ -208,7 +226,9 @@ class HomeScreen extends StatelessWidget {
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 24),
-                            ...stepsData.map((step) => _buildStepCard(step, isSmallScreen)),
+                            ...stepsData.map(
+                              (step) => _buildStepCard(step, isSmallScreen),
+                            ),
                           ],
                         ),
                       ),
@@ -230,9 +250,7 @@ class HomeScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF198754),
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(100),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
         elevation: 1,
       ),
       child: Text(
@@ -256,9 +274,7 @@ class HomeScreen extends StatelessWidget {
         foregroundColor: const Color(0xFF198754),
         side: const BorderSide(color: Color(0xFF198754), width: 1.5),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(100),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
       ),
       child: Text(
         title,

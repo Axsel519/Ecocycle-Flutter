@@ -351,8 +351,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             validator: (val) {
                               final text = val ?? '';
                               if (text.isEmpty) return 'Email is required';
-                              if (!text.contains('@'))
+                              if (!text.contains('@')) {
                                 return 'Enter a valid email';
+                              }
                               return null;
                             },
                           ),
@@ -393,7 +394,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<UserRole>(
-                            value: _selectedRole,
+                            initialValue: _selectedRole,
                             isExpanded: true,
                             icon: const Icon(
                               Icons.arrow_drop_down,
@@ -546,8 +547,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           validator:
               validator ??
               (value) {
-                if (value == null || value.trim().isEmpty)
+                if (value == null || value.trim().isEmpty) {
                   return 'This field is required';
+                }
                 return null;
               },
           decoration: InputDecoration(

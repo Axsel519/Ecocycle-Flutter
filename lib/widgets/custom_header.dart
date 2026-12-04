@@ -11,12 +11,14 @@ class CustomHeader extends StatefulWidget {
   final bool showBackground;
   final VoidCallback? onProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onEcoPointsDetailsPressed;
 
   const CustomHeader({
     super.key,
     this.showBackground = true,
     this.onProfilePressed,
     this.onUserDataChanged,
+    this.onEcoPointsDetailsPressed,
   });
 
   @override
@@ -78,9 +80,7 @@ class _CustomHeaderState extends State<CustomHeader> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile photo updated successfully!'),
-          ),
+          const SnackBar(content: Text('Profile photo updated successfully!')),
         );
       }
     } catch (e) {
@@ -106,6 +106,8 @@ class _CustomHeaderState extends State<CustomHeader> {
         final String email = _user!['email'] ?? '';
         final String role = _user!['role'] ?? 'user';
         final String avatarUrl = _user!['avatarUrl'] ?? '';
+        final String ecoPoints = (_user!['points'] ?? _user!['ecoPoints'] ?? 0)
+            .toString();
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -182,35 +184,132 @@ class _CustomHeaderState extends State<CustomHeader> {
                 ],
               ),
               const SizedBox(height: 20),
-              const Divider(),
-              ListTile(
-                leading: const Icon(
-                  Icons.camera_alt_outlined,
-                  color: AppColors.primary,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
-                title: const Text(
-                  'Change Profile Photo',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDDF6E8),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _changePhoto();
-                },
+                child: Row(
+                  children: [
+                    const Icon(Icons.stars_rounded, color: AppColors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'EcoPoints',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          Text(
+                            ecoPoints,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        if (widget.onEcoPointsDetailsPressed != null) {
+                          widget.onEcoPointsDetailsPressed!();
+                        } else {
+                          showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('EcoPoints details'),
+                              content: Text(
+                                'Your balance is $ecoPoints EcoPoints.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryDark,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        minimumSize: const Size(0, 34),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Details'),
+                    ),
+                  ],
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.logout, color: AppColors.error),
-                title: const Text(
-                  'Logout',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F8F7),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: AppColors.primaryDark,
+                  ),
+                  title: const Text(
+                    'Change Profile Photo',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textMuted,
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _changePhoto();
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE6E6),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFF2C4C4)),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.logout, color: AppColors.error),
+                  title: const Text(
+                    'Logout',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.error,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
                     color: AppColors.error,
                   ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _logout();
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _logout();
-                },
               ),
             ],
           ),

@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 import '../widgets/custom_header.dart';
 
 class RewardsScreen extends StatelessWidget {
   final VoidCallback? onHeaderProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onEcoPointsDetailsPressed;
 
   const RewardsScreen({
     super.key,
     this.onHeaderProfilePressed,
     this.onUserDataChanged,
+    this.onEcoPointsDetailsPressed,
   });
 
   final List<Map<String, dynamic>> _rewards = const [
@@ -31,6 +34,7 @@ class RewardsScreen extends StatelessWidget {
             showBackground: true,
             onProfilePressed: onHeaderProfilePressed,
             onUserDataChanged: onUserDataChanged,
+            onEcoPointsDetailsPressed: onEcoPointsDetailsPressed,
           ),
           Expanded(
             child: GridView.builder(
@@ -61,12 +65,19 @@ class RewardsScreen extends StatelessWidget {
                           color: AppColors.badgeGreen,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.card_giftcard, color: AppColors.primary, size: 30),
+                        child: const Icon(
+                          Icons.card_giftcard,
+                          color: AppColors.primary,
+                          size: 30,
+                        ),
                       ),
                       Text(
                         item['title'],
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                         maxLines: 2,
                       ),
                       Text(
@@ -83,16 +94,26 @@ class RewardsScreen extends StatelessWidget {
                         child: ElevatedButton(
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Redeemed ${item['title']}!')),
+                              SnackBar(
+                                content: Text('Redeemed ${item['title']}!'),
+                              ),
                             );
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                             padding: EdgeInsets.zero,
                           ),
-                          child: const Text('REDEEM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          child: const Text(
+                            'REDEEM',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                     ],

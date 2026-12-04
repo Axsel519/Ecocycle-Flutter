@@ -12,11 +12,13 @@ import '../widgets/custom_header.dart';
 class PickupScreen extends StatefulWidget {
   final VoidCallback? onHeaderProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onEcoPointsDetailsPressed;
 
   const PickupScreen({
     super.key,
     this.onHeaderProfilePressed,
     this.onUserDataChanged,
+    this.onEcoPointsDetailsPressed,
   });
 
   @override
@@ -165,7 +167,9 @@ class _PickupScreenState extends State<PickupScreen> {
       }
 
       final Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
 
       final LatLng newPos = LatLng(position.latitude, position.longitude);
@@ -202,6 +206,7 @@ class _PickupScreenState extends State<PickupScreen> {
             showBackground: true,
             onProfilePressed: widget.onHeaderProfilePressed,
             onUserDataChanged: widget.onUserDataChanged,
+            onEcoPointsDetailsPressed: widget.onEcoPointsDetailsPressed,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -663,7 +668,7 @@ class _PickupScreenState extends State<PickupScreen> {
                             'Requests returned by the backend will appear here.',
                             style: TextStyle(color: AppColors.textMuted),
                           ),
-                        )
+                        ),
                       ],
                     ),
                   ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_colors.dart';
 import '../widgets/custom_header.dart';
@@ -21,46 +22,80 @@ class StepItem {
 
 const List<StepItem> stepsData = [
   StepItem(
-    id: "step-1",
-    title: "SCAN WASTE",
-    desc: "Snap a photo of your recyclables using the mobile app.",
-    imagePath: "assets/images/Scan.png",
+    id: 'step-1',
+    title: 'SCAN WASTE',
+    desc: 'Snap a photo of your recyclables using the mobile app.',
+    imagePath: 'assets/images/Scan.png',
   ),
   StepItem(
-    id: "step-2",
-    title: "AI CLASSIFICATION",
-    desc: "Our AI model accurately identifies plastic, glass, paper, and metal in real-time.",
-    imagePath: "assets/images/Ai.png",
+    id: 'step-2',
+    title: 'AI CLASSIFICATION',
+    desc: 'Our AI model accurately identifies plastic, glass, paper, and metal in real-time.',
+    imagePath: 'assets/images/Ai.png',
   ),
   StepItem(
-    id: "step-3",
-    title: "EARN REWARDS",
-    desc: "Get points automatically credited to your digital wallet for each successful scan.",
+    id: 'step-3',
+    title: 'EARN REWARDS',
+    desc: 'Get points automatically credited to your digital wallet for each successful scan.',
     iconData: Icons.card_giftcard,
   ),
   StepItem(
-    id: "step-4",
-    title: "REDEEM COUPONS",
-    desc: "Exchange points for discounts or vouchers from our partner organizations.",
-    imagePath: "assets/images/COUPONS.png",
+    id: 'step-4',
+    title: 'REDEEM COUPONS',
+    desc: 'Exchange points for discounts or vouchers from our partner organizations.',
+    imagePath: 'assets/images/COUPONS.png',
   ),
 ];
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final VoidCallback onScanPressed;
   final VoidCallback onPickupPressed;
+  final VoidCallback? onJoinPressed;
   final VoidCallback? onProfilePressed;
   final VoidCallback? onUserDataChanged;
-  final VoidCallback? onEcoPointsDetailsPressed;
 
   const HomeScreen({
     super.key,
     required this.onScanPressed,
     required this.onPickupPressed,
+    this.onJoinPressed,
     this.onProfilePressed,
     this.onUserDataChanged,
-    this.onEcoPointsDetailsPressed,
   });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _isLoggedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuthState();
+  }
+
+  Future<void> _checkAuthState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('authToken') ?? prefs.getString('token');
+    final user = prefs.getString('user');
+    final loggedIn =
+        token != null && token.isNotEmpty && user != null && user.isNotEmpty;
+
+    if (!mounted) return;
+    setState(() {
+      _isLoggedIn = loggedIn;
+    });
+  }
+
+  void _handleJoinWorld() {
+    if (widget.onJoinPressed != null) {
+      widget.onJoinPressed!();
+    } else {
+      widget.onProfilePressed?.call();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,9 +108,11 @@ class HomeScreen extends StatelessWidget {
         children: [
           CustomHeader(
             showBackground: true,
-            onProfilePressed: onProfilePressed,
-            onUserDataChanged: onUserDataChanged,
-            onEcoPointsDetailsPressed: onEcoPointsDetailsPressed,
+            onProfilePressed: widget.onProfilePressed,
+            onUserDataChanged: () async {
+              await _checkAuthState();
+              widget.onUserDataChanged?.call();
+            },
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -101,7 +138,7 @@ class HomeScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
+                              color: Colors.black.withOpacity(0.04),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
                             ),
@@ -156,44 +193,7 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 24),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                if (constraints.maxWidth > 420) {
-                                  return Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildPrimaryButton(
-                                          'START RECYCLING NOW',
-                                          onScanPressed,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildSecondaryButton(
-                                          'SCAN TO REQUEST PICKUP',
-                                          onPickupPressed,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _buildPrimaryButton(
-                                      'START RECYCLING NOW',
-                                      onScanPressed,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    _buildSecondaryButton(
-                                      'SCAN TO REQUEST PICKUP',
-                                      onPickupPressed,
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
+                            _buildHeroButtons(),
                           ],
                         ),
                       ),
@@ -205,7 +205,7 @@ class HomeScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             const Text(
-                              'JUST FOUR STEPS',
+                              'Just four steps',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
@@ -240,6 +240,48 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHeroButtons() {
+    if (_isLoggedIn) {
+      return SizedBox(
+        width: double.infinity,
+        child: _buildPrimaryButton('START RECYCLING NOW', widget.onScanPressed),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth > 420) {
+          return Row(
+            children: [
+              Expanded(
+                child: _buildPrimaryButton(
+                  'START RECYCLING NOW',
+                  widget.onScanPressed,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildSecondaryButton(
+                  'JOIN OUR WORLD',
+                  _handleJoinWorld,
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildPrimaryButton('START RECYCLING NOW', widget.onScanPressed),
+            const SizedBox(height: 10),
+            _buildSecondaryButton('JOIN OUR WORLD', _handleJoinWorld),
+          ],
+        );
+      },
     );
   }
 
@@ -301,12 +343,12 @@ class HomeScreen extends StatelessWidget {
         vertical: isSmallScreen ? 16 : 20,
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.85),
+        color: Colors.white.withOpacity(0.85),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withOpacity(0.03),
             blurRadius: 12,
             offset: const Offset(0, 3),
           ),
@@ -324,7 +366,7 @@ class HomeScreen extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.07),
+                  color: Colors.black.withOpacity(0.07),
                   blurRadius: 14,
                   offset: const Offset(0, 4),
                 ),
@@ -335,7 +377,7 @@ class HomeScreen extends StatelessWidget {
                   ? Image.asset(
                       step.imagePath!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (_, __, ___) => const Icon(
                         Icons.image_outlined,
                         size: 36,
                         color: AppColors.textDark,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web/web.dart' as web;
 
 import '../core/app_colors.dart';
 import '../core/api_service.dart';
@@ -29,6 +31,20 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  void _openExternalAuthUrl(String url) {
+    try {
+      web.window.open(url, '_blank');
+    } catch (_) {}
+  }
+
+  Future<void> _syncAuthTokenAlias(Map<String, dynamic> result) async {
+    final data = result['data'];
+    if (data is Map && data['token'] != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('authToken', data['token'].toString());
+    }
+  }
+
   void _handleSubmit() async {
     setState(() => _errorMessage = null);
 
@@ -44,15 +60,17 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!();
-      }
+      await _syncAuthTokenAlias(result);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      widget.onLoginSuccess?.call();
     } else {
       setState(() {
-        _errorMessage = result['message'];
+        _isLoading = false;
+        _errorMessage =
+            result['message']?.toString() ?? 'Invalid email or password.';
       });
     }
   }
@@ -91,8 +109,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: EdgeInsets.symmetric(
-                    horizontal: isSmallScreen ? 14 : 20,
-                    vertical: 24,
+                    horizontal: isSmallScreen ? 12 : 20,
+                    vertical: 20,
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -100,12 +118,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.95),
+                        color: Colors.white.withOpacity(0.95),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
+                            color: Colors.black.withOpacity(0.12),
                             blurRadius: 30,
                             offset: const Offset(0, 12),
                           ),
@@ -125,13 +143,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: Image.asset(
                                         'assets/images/per.png',
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => const Center(
-                                          child: Icon(
-                                            Icons.image,
-                                            size: 64,
-                                            color: AppColors.textMuted,
-                                          ),
-                                        ),
+                                        errorBuilder: (_, __, ___) =>
+                                            const Center(
+                                              child: Icon(
+                                                Icons.image,
+                                                size: 64,
+                                                color: AppColors.textMuted,
+                                              ),
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -146,8 +165,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                             : Padding(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: isSmallScreen ? 18 : 26,
-                                  vertical: 28,
+                                  horizontal: isSmallScreen ? 16 : 24,
+                                  vertical: 24,
                                 ),
                                 child: _buildLoginForm(),
                               ),
@@ -336,8 +355,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text(
                 "Don't have an account? ",
@@ -371,8 +391,10 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 10,
             children: [
               _buildSocialButton(
                 iconWidget: const Text(
@@ -383,25 +405,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: Color(0xFFDB4437),
                   ),
                 ),
-                onTap: () {},
+                onTap: () =>
+                    _openExternalAuthUrl('https://accounts.google.com'),
               ),
-              const SizedBox(width: 14),
               _buildSocialButton(
                 iconWidget: const Icon(
                   Icons.window_sharp,
                   size: 18,
                   color: Color(0xFF00A4EF),
                 ),
-                onTap: () {},
+                onTap: () => _openExternalAuthUrl('https://login.live.com'),
               ),
-              const SizedBox(width: 14),
               _buildSocialButton(
                 iconWidget: const Icon(
                   Icons.apple,
                   size: 22,
                   color: Colors.black,
                 ),
-                onTap: () {},
+                onTap: () => _openExternalAuthUrl('https://appleid.apple.com'),
               ),
             ],
           ),
@@ -426,7 +447,7 @@ class _LoginScreenState extends State<LoginScreen> {
           border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
+              color: Colors.black.withOpacity(0.04),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),

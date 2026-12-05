@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web/web.dart' as web;
+
 import '../core/app_colors.dart';
 import '../core/api_service.dart';
 import '../widgets/custom_header.dart';
@@ -28,6 +31,20 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  void _openExternalAuthUrl(String url) {
+    try {
+      web.window.open(url, '_blank');
+    } catch (_) {}
+  }
+
+  Future<void> _syncAuthTokenAlias(Map<String, dynamic> result) async {
+    final data = result['data'];
+    if (data is Map && data['token'] != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('authToken', data['token'].toString());
+    }
+  }
+
   void _handleSubmit() async {
     setState(() => _errorMessage = null);
 
@@ -43,15 +60,17 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!();
-      }
+      await _syncAuthTokenAlias(result);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      widget.onLoginSuccess?.call();
     } else {
       setState(() {
-        _errorMessage = result['message'];
+        _isLoading = false;
+        _errorMessage =
+            result['message']?.toString() ?? 'Invalid email or password.';
       });
     }
   }
@@ -90,11 +109,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: EdgeInsets.symmetric(
-                    horizontal: isSmallScreen ? 14 : 20,
-                    vertical: 24,
+                    horizontal: isSmallScreen ? 12 : 20,
+                    vertical: 20,
                   ),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: isWideScreen ? 880 : 460),
+                    constraints: BoxConstraints(
+                      maxWidth: isWideScreen ? 880 : 460,
+                    ),
                     child: Container(
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.95),
@@ -122,9 +143,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: Image.asset(
                                         'assets/images/per.png',
                                         fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => const Center(
-                                          child: Icon(Icons.image, size: 64, color: AppColors.textMuted),
-                                        ),
+                                        errorBuilder: (_, __, ___) =>
+                                            const Center(
+                                              child: Icon(
+                                                Icons.image,
+                                                size: 64,
+                                                color: AppColors.textMuted,
+                                              ),
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -139,8 +165,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                             : Padding(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: isSmallScreen ? 18 : 26,
-                                  vertical: 28,
+                                  horizontal: isSmallScreen ? 16 : 24,
+                                  vertical: 24,
                                 ),
                                 child: _buildLoginForm(),
                               ),
@@ -200,7 +226,11 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           const Text(
             'Email',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF334155)),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: Color(0xFF334155),
+            ),
           ),
           const SizedBox(height: 6),
           TextFormField(
@@ -214,19 +244,41 @@ class _LoginScreenState extends State<LoginScreen> {
             },
             decoration: InputDecoration(
               hintText: 'Enter your email',
-              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+              hintStyle: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF94A3B8),
+              ),
               filled: true,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF006847), width: 1.5)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: Color(0xFF006847),
+                  width: 1.5,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 14),
           const Text(
             'Password',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF334155)),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: Color(0xFF334155),
+            ),
           ),
           const SizedBox(height: 6),
           TextFormField(
@@ -239,21 +291,41 @@ class _LoginScreenState extends State<LoginScreen> {
             },
             decoration: InputDecoration(
               hintText: '••••••••',
-              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+              hintStyle: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF94A3B8),
+              ),
               filled: true,
               fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               suffixIcon: IconButton(
                 icon: Icon(
-                  _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  _showPassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
                   color: const Color(0xFF006847),
                   size: 20,
                 ),
                 onPressed: () => setState(() => _showPassword = !_showPassword),
               ),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF006847), width: 1.5)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: Color(0xFF006847),
+                  width: 1.5,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -263,27 +335,43 @@ class _LoginScreenState extends State<LoginScreen> {
               backgroundColor: const Color(0xFF006847),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 1,
             ),
             child: _isLoading
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
                   )
-                : const Text('Sign In', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                : const Text(
+                    'Sign In',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text("Don't have an account? ", style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
+              const Text(
+                "Don't have an account? ",
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+              ),
               GestureDetector(
                 onTap: widget.onNavigateToRegister,
                 child: const Text(
                   'Create Account',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF006847)),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF006847),
+                  ),
                 ),
               ),
             ],
@@ -294,28 +382,47 @@ class _LoginScreenState extends State<LoginScreen> {
               const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text('or continue with', style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500)),
+                child: Text(
+                  'or continue with',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
+                ),
               ),
               const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 10,
             children: [
               _buildSocialButton(
-                iconWidget: const Text('G', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFFDB4437))),
-                onTap: () {},
+                iconWidget: const Text(
+                  'G',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFDB4437),
+                  ),
+                ),
+                onTap: () =>
+                    _openExternalAuthUrl('https://accounts.google.com'),
               ),
-              const SizedBox(width: 14),
               _buildSocialButton(
-                iconWidget: const Icon(Icons.window_sharp, size: 18, color: Color(0xFF00A4EF)),
-                onTap: () {},
+                iconWidget: const Icon(
+                  Icons.window_sharp,
+                  size: 18,
+                  color: Color(0xFF00A4EF),
+                ),
+                onTap: () => _openExternalAuthUrl('https://login.live.com'),
               ),
-              const SizedBox(width: 14),
               _buildSocialButton(
-                iconWidget: const Icon(Icons.apple, size: 22, color: Colors.black),
-                onTap: () {},
+                iconWidget: const Icon(
+                  Icons.apple,
+                  size: 22,
+                  color: Colors.black,
+                ),
+                onTap: () => _openExternalAuthUrl('https://appleid.apple.com'),
               ),
             ],
           ),
@@ -324,7 +431,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildSocialButton({required Widget iconWidget, required VoidCallback onTap}) {
+  Widget _buildSocialButton({
+    required Widget iconWidget,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(50),

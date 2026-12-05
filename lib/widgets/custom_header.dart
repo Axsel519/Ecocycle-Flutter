@@ -1,8 +1,10 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+
 import '../core/app_colors.dart';
 import '../core/api_service.dart';
 
@@ -10,12 +12,14 @@ class CustomHeader extends StatefulWidget {
   final bool showBackground;
   final VoidCallback? onProfilePressed;
   final VoidCallback? onUserDataChanged;
+  final VoidCallback? onLogoutPressed;
 
   const CustomHeader({
     super.key,
     this.showBackground = true,
     this.onProfilePressed,
     this.onUserDataChanged,
+    this.onLogoutPressed,
   });
 
   @override
@@ -34,27 +38,33 @@ class _CustomHeaderState extends State<CustomHeader> {
   Future<void> _loadUser() async {
     final prefs = await SharedPreferences.getInstance();
     final userStr = prefs.getString('user');
-    if (userStr != null) {
-      setState(() {
-        _user = jsonDecode(userStr);
-      });
+    if (!mounted) return;
+    if (userStr != null && userStr.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(userStr);
+        setState(() {
+          _user = decoded is Map<String, dynamic> ? decoded : null;
+        });
+      } catch (_) {
+        setState(() => _user = null);
+      }
     } else {
-      setState(() {
-        _user = null;
-      });
+      setState(() => _user = null);
     }
   }
 
   Future<void> _logout() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('authToken');
     await prefs.remove('token');
     await prefs.remove('user');
+    if (!mounted) return;
     setState(() => _user = null);
-    if (widget.onUserDataChanged != null) {
-      widget.onUserDataChanged!();
-    }
-    if (widget.onProfilePressed != null) {
-      widget.onProfilePressed!();
+    widget.onUserDataChanged?.call();
+    if (widget.onLogoutPressed != null) {
+      widget.onLogoutPressed!();
+    } else {
+      widget.onProfilePressed?.call();
     }
   }
 
@@ -81,26 +91,23 @@ class _CustomHeaderState extends State<CustomHeader> {
         final prefs = await SharedPreferences.getInstance();
         _user!['avatarUrl'] = base64Image;
         await prefs.setString('user', jsonEncode(_user));
+        if (!mounted) return;
         setState(() {});
-        if (widget.onUserDataChanged != null) {
-          widget.onUserDataChanged!();
-        }
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profile photo updated successfully!')),
-          );
-        }
+        widget.onUserDataChanged?.call();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile photo updated successfully!')),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating photo: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error updating photo: $e')));
       }
     }
   }
 
   void _showProfileModal() {
+    if (_user == null) return;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -108,7 +115,8 @@ class _CustomHeaderState extends State<CustomHeader> {
       ),
       backgroundColor: Colors.white,
       builder: (ctx) {
-        final String fullName = _user!['firstName'] != null && _user!['lastName'] != null
+        final String fullName =
+            _user!['firstName'] != null && _user!['lastName'] != null
             ? '${_user!['firstName'].toString().trim()} ${_user!['lastName'].toString().trim()}'
             : _user!['name'] ?? 'User';
         final String email = _user!['email'] ?? '';
@@ -127,13 +135,21 @@ class _CustomHeaderState extends State<CustomHeader> {
                     backgroundColor: AppColors.primary,
                     backgroundImage: avatarUrl.isNotEmpty
                         ? (avatarUrl.startsWith('data:')
-                            ? MemoryImage(base64Decode(avatarUrl.split(',').last)) as ImageProvider
-                            : NetworkImage(avatarUrl))
+                              ? MemoryImage(
+                                  base64Decode(avatarUrl.split(',').last),
+                                ) as ImageProvider
+                              : NetworkImage(avatarUrl))
                         : null,
                     child: avatarUrl.isEmpty
                         ? Text(
-                            fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
-                            style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold),
+                            fullName.isNotEmpty
+                                ? fullName[0].toUpperCase()
+                                : 'U',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                           )
                         : null,
                   ),
@@ -144,23 +160,36 @@ class _CustomHeaderState extends State<CustomHeader> {
                       children: [
                         Text(
                           fullName,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Text(
                           email,
-                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                         if (role == 'admin')
                           Container(
                             margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.badgeGreen,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
                               'Admin',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
                       ],
@@ -171,8 +200,28 @@ class _CustomHeaderState extends State<CustomHeader> {
               const SizedBox(height: 20),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: AppColors.primary),
-                title: const Text('Change Profile Photo', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                leading: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'My Wallet',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onProfilePressed?.call();
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Change Profile Photo',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   _changePhoto();
@@ -180,7 +229,14 @@ class _CustomHeaderState extends State<CustomHeader> {
               ),
               ListTile(
                 leading: const Icon(Icons.logout, color: AppColors.error),
-                title: const Text('Logout', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.error)),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.error,
+                  ),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   _logout();
@@ -197,8 +253,8 @@ class _CustomHeaderState extends State<CustomHeader> {
   Widget build(BuildContext context) {
     final String fullName = _user != null
         ? (_user!['firstName'] != null && _user!['lastName'] != null
-            ? '${_user!['firstName'].toString().trim()} ${_user!['lastName'].toString().trim()}'
-            : _user!['name'] ?? 'User')
+              ? '${_user!['firstName'].toString().trim()} ${_user!['lastName'].toString().trim()}'
+              : _user!['name'] ?? 'User')
         : '';
     final String avatarUrl = _user != null ? (_user!['avatarUrl'] ?? '') : '';
 
@@ -206,11 +262,13 @@ class _CustomHeaderState extends State<CustomHeader> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
-        color: widget.showBackground ? Colors.white.withOpacity(0.95) : Colors.transparent,
+        color: widget.showBackground
+            ? Colors.white.withValues(alpha: 0.95)
+            : Colors.transparent,
         boxShadow: widget.showBackground
             ? [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -230,16 +288,33 @@ class _CustomHeaderState extends State<CustomHeader> {
                     width: 38,
                     height: 38,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.recycling, color: AppColors.primary, size: 30),
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.recycling,
+                      color: AppColors.primary,
+                      size: 30,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 RichText(
                   text: const TextSpan(
-                    style: TextStyle(fontSize: 22, color: AppColors.textDark, letterSpacing: -0.5),
+                    style: TextStyle(
+                      fontSize: 22,
+                      color: AppColors.textDark,
+                      letterSpacing: -0.5,
+                    ),
                     children: [
-                      TextSpan(text: 'Eco', style: TextStyle(fontWeight: FontWeight.w500)),
-                      TextSpan(text: 'Cycle', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                      TextSpan(
+                        text: 'Eco',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      TextSpan(
+                        text: 'Cycle',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -250,7 +325,10 @@ class _CustomHeaderState extends State<CustomHeader> {
                 onTap: _showProfileModal,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       CircleAvatar(
@@ -258,23 +336,39 @@ class _CustomHeaderState extends State<CustomHeader> {
                         backgroundColor: AppColors.primary,
                         backgroundImage: avatarUrl.isNotEmpty
                             ? (avatarUrl.startsWith('data:')
-                                ? MemoryImage(base64Decode(avatarUrl.split(',').last)) as ImageProvider
-                                : NetworkImage(avatarUrl))
+                                  ? MemoryImage(
+                                      base64Decode(avatarUrl.split(',').last),
+                                    ) as ImageProvider
+                                  : NetworkImage(avatarUrl))
                             : null,
                         child: avatarUrl.isEmpty
                             ? Text(
-                                fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
-                                style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+                                fullName.isNotEmpty
+                                    ? fullName[0].toUpperCase()
+                                    : 'U',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               )
                             : null,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         fullName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textDark),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppColors.textDark,
+                        ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.keyboard_arrow_down, size: 16, color: AppColors.textMuted),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
                     ],
                   ),
                 ),
@@ -290,7 +384,11 @@ class _CustomHeaderState extends State<CustomHeader> {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: const Icon(Icons.person_outline_rounded, size: 22, color: AppColors.textDark),
+                  child: const Icon(
+                    Icons.person_outline_rounded,
+                    size: 22,
+                    color: AppColors.textDark,
+                  ),
                 ),
               ),
           ],
